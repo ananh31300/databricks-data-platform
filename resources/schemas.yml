@@ -14,3 +14,11 @@ resources:
       catalog_name: ${var.catalog}
       name: ${var.gold_schema}
       comment: "Business-ready DLT Gold materialized views"
+
+  volumes:
+    raw_events_volume:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.bronze_schema.name}
+      name: raw_events
+      volume_type: MANAGED
+      comment: "Landing zone for raw JSON event files consumed by Auto Loader"

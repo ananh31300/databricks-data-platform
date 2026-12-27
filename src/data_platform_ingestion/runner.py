@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import logging
+import time
 from typing import Any
 
 from data_platform_ingestion.config import (
@@ -11,8 +13,13 @@ from data_platform_ingestion.config import (
     build_jdbc_url,
     resolve_credentials,
 )
+from data_platform_ingestion.mock_reader import MockReader
 from data_platform_ingestion.readers import JDBCReader
 from data_platform_ingestion.writers import UCDeltaWriter
+
+logger = logging.getLogger(__name__)
+
+VALID_SOURCE_MODES = frozenset({"jdbc", "mock"})
 
 
 def gen_date_range(start_date: str, end_date: str, step: int = 1) -> list[str]:
@@ -52,11 +59,19 @@ class IngestionRunner:
         password_key: str = "jdbc_password",
         run_date: str | None = None,
         dry_run: bool = False,
+        source_mode: str = "jdbc",
         spark: Any | None = None,
     ) -> None:
+        clean_source_mode = str(source_mode).strip().lower()
+        if clean_source_mode not in VALID_SOURCE_MODES:
+            raise ValueError(
+                f"Invalid source_mode '{source_mode}'. "
+                f"Expected one of {sorted(VALID_SOURCE_MODES)}."
+            )
         self.domain_config = domain_config
         self.catalog = catalog
         self.schema = schema
+        self.source_mode = clean_source_mode
         self.jdbc_url = build_jdbc_url(postgres_host, postgres_port, domain_config.database)
         self.secret_scope = secret_scope
         self.user_key = user_key
@@ -85,16 +100,21 @@ class IngestionRunner:
         if self.dry_run:
             for tbl in tables:
                 target = f"{self.catalog}.{self.schema}.{tbl.target_table}"
-                source = tbl.source_table or "<custom query>"
+                source = (
+                    f"mock://{self.domain_config.domain}/{tbl.name}"
+                    if self.source_mode == "mock"
+                    else (tbl.source_table or "<custom query>")
+                )
                 print(
                     f"[DRY-RUN] domain={self.domain_config.domain} table={tbl.name} "
-                    f"source={source} jdbc_url={self.jdbc_url} "
+                    f"source_mode={self.source_mode} source={source} jdbc_url={self.jdbc_url} "
                     f"target={target} mode={tbl.mode} run_date={self.run_date}"
                 )
                 results.append(
                     {
                         "domain": self.domain_config.domain,
                         "table": tbl.name,
+                        "source_mode": self.source_mode,
                         "jdbc_url": self.jdbc_url,
                         "target": target,
                         "mode": tbl.mode,
@@ -105,30 +125,52 @@ class IngestionRunner:
             return results
 
         spark = self._get_spark()
-        user, password = resolve_credentials(
-            spark=spark,
-            secret_scope=self.secret_scope,
-            user_key=self.user_key,
-            password_key=self.password_key,
-        )
+        user: str = ""
+        password: str = ""
+        if self.source_mode == "jdbc":
+            user, password = resolve_credentials(
+                spark=spark,
+                secret_scope=self.secret_scope,
+                user_key=self.user_key,
+                password_key=self.password_key,
+            )
+
+        if not logging.getLogger().handlers:
+            logging.basicConfig(
+                level=logging.INFO,
+                format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
+            )
 
         for tbl in tables:
             target = f"{self.catalog}.{self.schema}.{tbl.target_table}"
-            print(
-                f"[INGEST] domain={self.domain_config.domain} table={tbl.name} "
-                f"jdbc_url={self.jdbc_url} target={target} mode={tbl.mode} "
-                f"run_date={self.run_date}"
+            started_at = time.monotonic()
+            logger.info(
+                "[INGEST START] domain=%s table=%s source_mode=%s target=%s mode=%s run_date=%s",
+                self.domain_config.domain,
+                tbl.name,
+                self.source_mode,
+                target,
+                tbl.mode,
+                self.run_date,
             )
-            reader = JDBCReader(
-                spark=spark,
-                jdbc_url=self.jdbc_url,
-                driver=self.domain_config.driver,
-                user=user,
-                password=password,
-                table_config=tbl,
-                run_date=self.run_date,
-            )
-            df = reader.load()
+            if self.source_mode == "mock":
+                df = MockReader(
+                    spark=spark,
+                    domain=self.domain_config.domain,
+                    table_config=tbl,
+                    run_date=self.run_date,
+                ).load()
+            else:
+                reader = JDBCReader(
+                    spark=spark,
+                    jdbc_url=self.jdbc_url,
+                    driver=self.domain_config.driver,
+                    user=user,
+                    password=password,
+                    table_config=tbl,
+                    run_date=self.run_date,
+                )
+                df = reader.load()
             writer = UCDeltaWriter(
                 spark=spark,
                 catalog=self.catalog,
@@ -137,10 +179,22 @@ class IngestionRunner:
                 run_date=self.run_date,
             )
             writer.write(df)
+            elapsed_s = round(time.monotonic() - started_at, 2)
+            row_count = spark.table(target).count()
+            logger.info(
+                "[INGEST DONE] domain=%s table=%s target=%s mode=%s rows=%d elapsed_s=%.2f",
+                self.domain_config.domain,
+                tbl.name,
+                target,
+                tbl.mode,
+                row_count,
+                elapsed_s,
+            )
             results.append(
                 {
                     "domain": self.domain_config.domain,
                     "table": tbl.name,
+                    "source_mode": self.source_mode,
                     "jdbc_url": self.jdbc_url,
                     "target": target,
                     "mode": tbl.mode,

@@ -1,0 +1,18 @@
+resources:
+  pipelines:
+    events_dlt:
+      name: "[${bundle.target}] events_autoloader_dlt_pipeline"
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.silver_schema.name}
+      configuration:
+        catalog: ${var.catalog}
+        bronze_schema: ${resources.schemas.bronze_schema.name}
+        gold_schema: ${resources.schemas.gold_schema.name}
+      libraries:
+        - file:
+            path: ../../src/pipelines/events/events_autoloader_quarantine.py
+        - file:
+            path: ../../src/pipelines/events/gold_events.sql

@@ -1,6 +1,7 @@
 -- Lakeflow Declarative Pipeline (DLT) Gold layer for the Olist domain.
 
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.gold_olist_top_users
+CLUSTER BY (user_rank)
 COMMENT 'Top customers by delivered order count and total payment value (mirrors silver2golden_top_user).'
 TBLPROPERTIES ('quality' = 'gold', 'domain' = 'olist')
 AS
@@ -36,6 +37,7 @@ SELECT
 FROM delivered_orders;
 
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.gold_olist_daily_sales_by_category
+CLUSTER BY (order_date, product_category_name_english)
 COMMENT 'Daily order count, gross item revenue, freight value, and average review score by English product category.'
 TBLPROPERTIES ('quality' = 'gold', 'domain' = 'olist')
 AS

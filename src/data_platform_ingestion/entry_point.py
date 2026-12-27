@@ -65,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Logical run date in YYYY-MM-DD format (defaults to yesterday UTC).",
     )
     parser.add_argument(
+        "--source-mode",
+        default="jdbc",
+        choices=["jdbc", "mock"],
+        help="Data source mode: 'jdbc' for PostgreSQL or 'mock' for synthetic data.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Validate config and print resolved JDBC URL and UC target without Spark.",
@@ -86,6 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         password_key=args.password_key,
         run_date=args.run_date,
         dry_run=args.dry_run,
+        source_mode=args.source_mode,
     )
     runner.run(table_name=args.table)
     return 0

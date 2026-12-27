@@ -38,6 +38,16 @@ class UCDeltaWriter:
             "_run_date", F.lit(self.run_date)
         )
 
+    def _apply_table_optimizations(self) -> None:
+        if self.table_config.cluster_by:
+            cols = ", ".join([f"`{col}`" for col in self.table_config.cluster_by])
+            self.spark.sql(f"ALTER TABLE {self.full_table_name} CLUSTER BY ({cols})")
+        if self.table_config.enable_cdf:
+            self.spark.sql(
+                f"ALTER TABLE {self.full_table_name} "
+                "SET TBLPROPERTIES ('delta.enableChangeDataFeed' = 'true')"
+            )
+
     def write(self, df: Any) -> None:
         self._ensure_schema()
         enriched_df = self._with_metadata(df)
@@ -51,6 +61,8 @@ class UCDeltaWriter:
             self._merge(enriched_df)
         else:
             raise ValueError(f"Unsupported write mode: {mode}")
+
+        self._apply_table_optimizations()
 
     def _overwrite(self, df: Any) -> None:
         writer = df.write.format("delta").mode("overwrite").option("overwriteSchema", "true")
@@ -72,23 +84,24 @@ class UCDeltaWriter:
             )
 
         target_table = self.full_table_name
+        deduped_df = df.dropDuplicates(list(primary_keys))
         if not self.spark.catalog.tableExists(target_table):
-            self._overwrite(df)
+            self._overwrite(deduped_df)
             return
 
         temp_view = f"_tmp_merge_{self.table_config.target_table}"
-        df.createOrReplaceTempView(temp_view)
+        deduped_df.createOrReplaceTempView(temp_view)
 
         merge_cond = " AND ".join([f"t.`{col}` = s.`{col}`" for col in primary_keys])
-        non_key_cols = [col for col in df.columns if col not in primary_keys]
+        non_key_cols = [col for col in deduped_df.columns if col not in primary_keys]
         if non_key_cols:
             update_clause = "WHEN MATCHED THEN UPDATE SET " + ", ".join(
                 [f"t.`{col}` = s.`{col}`" for col in non_key_cols]
             )
         else:
             update_clause = ""
-        insert_cols = ", ".join([f"`{col}`" for col in df.columns])
-        insert_vals = ", ".join([f"s.`{col}`" for col in df.columns])
+        insert_cols = ", ".join([f"`{col}`" for col in deduped_df.columns])
+        insert_vals = ", ".join([f"s.`{col}`" for col in deduped_df.columns])
 
         merge_sql = f"""
             MERGE INTO {target_table} AS t

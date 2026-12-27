@@ -5,6 +5,7 @@ include:
   - resources/schemas.yml
   - resources/pipelines/*.yml
   - resources/jobs/*.yml
+  - resources/dashboards/*.yml
 
 artifacts:
   ingestion_wheel:
@@ -40,12 +41,24 @@ variables:
   postgres_password_key:
     description: Secret key for PostgreSQL password
     default: jdbc_password
+  source_mode:
+    description: Ingestion data source mode ('mock' for synthetic data, 'jdbc' for PostgreSQL)
+    default: jdbc
   pause_status:
     description: Schedule pause status for Lakeflow Jobs (PAUSED or UNPAUSED)
     default: PAUSED
+  alert_email:
+    description: Email address receiving job failure and duration warning alerts
+    default: "${workspace.current_user.userName}"
+  job_duration_warning_seconds:
+    description: Warning threshold (seconds) for job run duration health alerts
+    default: 900
+  warehouse_id:
+    description: Databricks SQL Warehouse ID backing AI/BI Lakeview Dashboards
+    default: "24e7773a09192713"
   wheel_version:
     description: Built ingestion wheel version (bump on code changes to bypass Serverless cache)
-    default: "0.1.0"
+    default: "0.4.0"
 
 targets:
   dev:
@@ -53,6 +66,7 @@ targets:
     default: true
     variables:
       catalog: workspace
+      source_mode: mock
       pause_status: PAUSED
 
   staging:
@@ -61,6 +75,7 @@ targets:
       root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
     variables:
       catalog: stg_data_platform
+      job_duration_warning_seconds: 1800
       pause_status: PAUSED
 
   prod:
@@ -69,4 +84,5 @@ targets:
       root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
     variables:
       catalog: prod_data_platform
+      job_duration_warning_seconds: 1800
       pause_status: UNPAUSED

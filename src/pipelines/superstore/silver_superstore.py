@@ -70,31 +70,72 @@ def silver_superstore_customers() -> DataFrame:
     )
 
 
-@dlt.table(
-    name="silver_superstore_orders",
-    comment="Cleaned and deduplicated Superstore orders.",
-    table_properties={"quality": "silver", "domain": "superstore"},
+@dlt.view(
+    name="cdc_superstore_orders_source",
+    comment="Change Data Feed stream from Bronze superstore_orders for Auto CDC.",
 )
 @dlt.expect_or_drop("valid_order_id", "order_id IS NOT NULL")
 @dlt.expect_or_drop("valid_user_id", "user_id IS NOT NULL")
+@dlt.expect("valid_order_date", "order_date IS NOT NULL")
 @dlt.expect("non_negative_basket", "total_basket >= 0")
-def silver_superstore_orders() -> DataFrame:
-    df = _bronze_table("superstore_orders")
+def cdc_superstore_orders_source() -> DataFrame:
+    df = (
+        spark.readStream.option("readChangeFeed", "true")
+        .table(f"{CATALOG}.{BRONZE_SCHEMA}.superstore_orders")
+        .filter(F.col("_change_type") != "update_preimage")
+    )
     return (
         df.withColumn("order_date", F.to_timestamp(F.col("order_date")))
         .withColumn("total_basket", F.col("total_basket").cast("double"))
         .withColumn("name_surname", F.trim(F.col("name_surname")))
-        .dropDuplicates(["order_id"])
     )
+
+
+dlt.create_streaming_table(
+    name="silver_superstore_orders",
+    comment="Auto CDC (SCD Type 1) Superstore orders maintained from Bronze Change Data Feed.",
+    table_properties={"quality": "silver", "domain": "superstore", "cdc_mode": "scd1"},
+    cluster_by=["order_date", "branch_id"],
+)
+
+dlt.apply_changes(
+    target="silver_superstore_orders",
+    source="cdc_superstore_orders_source",
+    keys=["order_id"],
+    sequence_by=F.col("_commit_version"),
+    apply_as_deletes=F.expr("_change_type = 'delete'"),
+    except_column_list=["_change_type", "_commit_version", "_commit_timestamp"],
+    stored_as_scd_type=1,
+)
+
+dlt.create_streaming_table(
+    name="silver_superstore_orders_scd2",
+    comment="Auto CDC (SCD Type 2) historical changes for Superstore orders.",
+    table_properties={"quality": "silver", "domain": "superstore", "cdc_mode": "scd2"},
+    cluster_by=["order_id"],
+)
+
+dlt.apply_changes(
+    target="silver_superstore_orders_scd2",
+    source="cdc_superstore_orders_source",
+    keys=["order_id"],
+    sequence_by=F.col("_commit_version"),
+    apply_as_deletes=F.expr("_change_type = 'delete'"),
+    except_column_list=["_change_type", "_commit_version", "_commit_timestamp"],
+    stored_as_scd_type=2,
+)
 
 
 @dlt.table(
     name="silver_superstore_order_details",
     comment="Cleaned and deduplicated Superstore order line items.",
     table_properties={"quality": "silver", "domain": "superstore"},
+    cluster_by=["order_id", "item_id"],
 )
 @dlt.expect_or_drop("valid_order_detail_id", "order_detail_id IS NOT NULL")
 @dlt.expect_or_drop("positive_amount", "amount > 0")
+@dlt.expect("non_negative_unit_price", "unit_price >= 0")
+@dlt.expect("non_negative_total_price", "total_price >= 0")
 def silver_superstore_order_details() -> DataFrame:
     df = _bronze_table("superstore_order_details")
     return (

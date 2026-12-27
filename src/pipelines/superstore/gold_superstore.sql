@@ -1,6 +1,7 @@
 -- Lakeflow Declarative Pipeline (DLT) Gold layer for the Superstore domain.
 
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.gold_superstore_region_revenue
+CLUSTER BY (order_date, region)
 COMMENT 'Daily order counts, unique customers, and revenue aggregated by region and city.'
 TBLPROPERTIES ('quality' = 'gold', 'domain' = 'superstore')
 AS
@@ -22,6 +23,7 @@ GROUP BY
     CAST(o.order_date AS DATE);
 
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.gold_superstore_top_customers
+CLUSTER BY (customer_rank)
 COMMENT 'Top Superstore customers ranked by order count and total spend.'
 TBLPROPERTIES ('quality' = 'gold', 'domain' = 'superstore')
 AS
@@ -48,6 +50,7 @@ LEFT JOIN silver_superstore_customers c
     ON m.user_id = c.user_id;
 
 CREATE OR REFRESH MATERIALIZED VIEW ${gold_schema}.gold_superstore_category_performance
+CLUSTER BY (category_1, brand)
 COMMENT 'Units sold and total revenue aggregated by top-level category and brand.'
 TBLPROPERTIES ('quality' = 'gold', 'domain' = 'superstore')
 AS

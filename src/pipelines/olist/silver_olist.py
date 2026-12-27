@@ -31,16 +31,18 @@ def silver_olist_customers() -> DataFrame:
     )
 
 
-@dlt.table(
-    name="silver_olist_orders",
-    comment="Cleaned and deduplicated Olist orders with standardized timestamps.",
-    table_properties={"quality": "silver", "domain": "olist"},
+@dlt.view(
+    name="cdc_olist_orders_source",
+    comment="Change Data Feed stream from Bronze olist_orders for Auto CDC.",
 )
 @dlt.expect_or_drop("valid_order_id", "order_id IS NOT NULL")
 @dlt.expect_or_drop("valid_customer_id", "customer_id IS NOT NULL")
-def silver_olist_orders() -> DataFrame:
+@dlt.expect("valid_purchase_timestamp", "order_purchase_timestamp IS NOT NULL")
+def cdc_olist_orders_source() -> DataFrame:
     return (
-        _bronze_table("olist_orders")
+        spark.readStream.option("readChangeFeed", "true")
+        .table(f"{CATALOG}.{BRONZE_SCHEMA}.olist_orders")
+        .filter(F.col("_change_type") != "update_preimage")
         .withColumn("order_status", F.lower(F.trim(F.col("order_status"))))
         .withColumn(
             "order_purchase_timestamp", F.to_timestamp(F.col("order_purchase_timestamp"))
@@ -58,17 +60,53 @@ def silver_olist_orders() -> DataFrame:
             "order_estimated_delivery_date",
             F.to_timestamp(F.col("order_estimated_delivery_date")),
         )
-        .dropDuplicates(["order_id"])
     )
+
+
+dlt.create_streaming_table(
+    name="silver_olist_orders",
+    comment="Auto CDC (SCD Type 1) Olist orders maintained from Bronze Change Data Feed.",
+    table_properties={"quality": "silver", "domain": "olist", "cdc_mode": "scd1"},
+    cluster_by=["order_purchase_timestamp", "order_status"],
+)
+
+dlt.apply_changes(
+    target="silver_olist_orders",
+    source="cdc_olist_orders_source",
+    keys=["order_id"],
+    sequence_by=F.col("_commit_version"),
+    apply_as_deletes=F.expr("_change_type = 'delete'"),
+    except_column_list=["_change_type", "_commit_version", "_commit_timestamp"],
+    stored_as_scd_type=1,
+)
+
+dlt.create_streaming_table(
+    name="silver_olist_orders_scd2",
+    comment="Auto CDC (SCD Type 2) historical changes for Olist orders.",
+    table_properties={"quality": "silver", "domain": "olist", "cdc_mode": "scd2"},
+    cluster_by=["order_id"],
+)
+
+dlt.apply_changes(
+    target="silver_olist_orders_scd2",
+    source="cdc_olist_orders_source",
+    keys=["order_id"],
+    sequence_by=F.col("_commit_version"),
+    apply_as_deletes=F.expr("_change_type = 'delete'"),
+    except_column_list=["_change_type", "_commit_version", "_commit_timestamp"],
+    stored_as_scd_type=2,
+)
 
 
 @dlt.table(
     name="silver_olist_order_items",
     comment="Cleaned Olist order line items.",
     table_properties={"quality": "silver", "domain": "olist"},
+    cluster_by=["order_id", "product_id"],
 )
 @dlt.expect_or_drop("valid_order_and_product", "order_id IS NOT NULL AND product_id IS NOT NULL")
 @dlt.expect("non_negative_price", "price >= 0")
+@dlt.expect("non_negative_freight", "freight_value >= 0")
 def silver_olist_order_items() -> DataFrame:
     return (
         _bronze_table("olist_order_items")
@@ -83,9 +121,11 @@ def silver_olist_order_items() -> DataFrame:
     name="silver_olist_order_payments",
     comment="Cleaned Olist order payment records.",
     table_properties={"quality": "silver", "domain": "olist"},
+    cluster_by=["order_id"],
 )
 @dlt.expect_or_drop("valid_order_id", "order_id IS NOT NULL")
 @dlt.expect("non_negative_payment", "payment_value >= 0")
+@dlt.expect("positive_installments", "payment_installments >= 1")
 def silver_olist_order_payments() -> DataFrame:
     return (
         _bronze_table("olist_order_payments")
@@ -100,8 +140,10 @@ def silver_olist_order_payments() -> DataFrame:
     name="silver_olist_order_reviews",
     comment="Cleaned Olist order review records.",
     table_properties={"quality": "silver", "domain": "olist"},
+    cluster_by=["order_id"],
 )
 @dlt.expect_or_drop("valid_review_and_order", "review_id IS NOT NULL AND order_id IS NOT NULL")
+@dlt.expect("valid_review_score", "review_score BETWEEN 1 AND 5")
 def silver_olist_order_reviews() -> DataFrame:
     return (
         _bronze_table("olist_order_reviews")

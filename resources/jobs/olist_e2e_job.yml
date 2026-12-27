@@ -2,6 +2,18 @@ resources:
   jobs:
     olist_e2e_job:
       name: "[${bundle.target}] olist_e2e_job"
+      timeout_seconds: 3600
+      health:
+        rules:
+          - metric: RUN_DURATION_SECONDS
+            op: GREATER_THAN
+            value: ${var.job_duration_warning_seconds}
+      email_notifications:
+        on_failure:
+          - "${var.alert_email}"
+        on_duration_warning_threshold_exceeded:
+          - "${var.alert_email}"
+        no_alert_for_skipped_runs: true
       schedule:
         quartz_cron_expression: "0 0 18 * * ?"
         timezone_id: "UTC"
@@ -22,6 +34,9 @@ resources:
             task:
               task_key: ingest_olist_table
               environment_key: ingestion_env
+              max_retries: 2
+              min_retry_interval_millis: 30000
+              timeout_seconds: 1800
               python_wheel_task:
                 package_name: data_platform_ingestion
                 entry_point: ingest
@@ -33,7 +48,9 @@ resources:
                   - --catalog
                   - "${var.catalog}"
                   - --schema
-                  - "${var.bronze_schema}"
+                  - "${resources.schemas.bronze_schema.name}"
+                  - --source-mode
+                  - "${var.source_mode}"
                   - --postgres-host
                   - "${var.postgres_host}"
                   - --postgres-port
@@ -48,6 +65,9 @@ resources:
         - task_key: run_olist_dlt
           depends_on:
             - task_key: ingest_olist_tables
+          max_retries: 1
+          min_retry_interval_millis: 60000
+          timeout_seconds: 1800
           pipeline_task:
             pipeline_id: ${resources.pipelines.olist_dlt.id}
             full_refresh: false

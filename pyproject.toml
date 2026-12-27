@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "data-platform-ingestion"
-version = "0.1.0"
+version = "0.4.0"
 description = "Config-driven Postgres JDBC to Unity Catalog Delta ingestion engine for Databricks Serverless Jobs"
 requires-python = ">=3.10"
 dependencies = []
@@ -17,6 +17,8 @@ dev = [
 
 [project.scripts]
 ingest = "data_platform_ingestion.entry_point:main"
+generate-events = "data_platform_ingestion.event_generator:main"
+run-job-etl = "data_platform_ingestion.job_etl:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

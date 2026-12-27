@@ -13,6 +13,7 @@ from data_platform_ingestion.config import (
     resolve_credentials,
 )
 from data_platform_ingestion.entry_point import main
+from data_platform_ingestion.mock_reader import generate_mock_rows
 from data_platform_ingestion.runner import gen_date_range
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -35,7 +36,11 @@ def test_load_superstore_config() -> None:
     for tbl in cfg.tables.values():
         assert tbl.query is not None
         assert tbl.target_table.startswith("superstore_")
-        assert tbl.mode == "overwrite"
+        assert tbl.jdbc_options.get("fetchsize") == "10000"
+    assert cfg.tables["orders"].mode == "merge"
+    assert cfg.tables["order_details"].mode == "merge"
+    assert cfg.tables["orders"].enable_cdf is True
+    assert cfg.tables["branches"].mode == "overwrite"
 
 
 def test_load_olist_config() -> None:
@@ -199,4 +204,56 @@ def test_validation_merge_requires_primary_keys(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="primary_keys"):
+        load_domain_config(bad_cfg)
+
+
+def test_mock_rows_cover_all_superstore_and_olist_tables() -> None:
+    for cfg_path in (SUPERSTORE_CFG, OLIST_CFG):
+        cfg = load_domain_config(cfg_path)
+        for table_name in cfg.tables:
+            rows, columns = generate_mock_rows(cfg.domain, table_name, "2026-12-26")
+            assert len(rows) > 0, f"No mock rows generated for {cfg.domain}.{table_name}"
+            assert len(columns) > 0
+            assert all(len(row) == len(columns) for row in rows)
+
+
+def test_entry_point_dry_run_mock_mode(capsys: pytest.CaptureFixture[str]) -> None:
+    code = main(
+        [
+            "--config",
+            str(SUPERSTORE_CFG),
+            "--table",
+            "orders",
+            "--source-mode",
+            "mock",
+            "--dry-run",
+        ]
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "source_mode=mock" in out
+    assert "mock://superstore/orders" in out
+
+
+def test_validation_rejects_both_partition_and_cluster(tmp_path: Path) -> None:
+    bad_cfg = tmp_path / "bad_cluster_partition.json"
+    bad_cfg.write_text(
+        json.dumps(
+            {
+                "domain": "bad",
+                "database": "db",
+                "tables": {
+                    "t1": {
+                        "target_table": "bronze_t1",
+                        "source_table": "public.t1",
+                        "mode": "overwrite",
+                        "partition_by": ["dt"],
+                        "cluster_by": ["id"],
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="cannot define both 'partition_by' and 'cluster_by'"):
         load_domain_config(bad_cfg)

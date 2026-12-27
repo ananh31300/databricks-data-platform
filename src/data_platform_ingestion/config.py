@@ -19,7 +19,9 @@ class TableConfig:
     source_table: str | None = None
     query: str | None = None
     partition_by: tuple[str, ...] = ()
+    cluster_by: tuple[str, ...] = ()
     primary_keys: tuple[str, ...] = ()
+    enable_cdf: bool = False
     jdbc_options: dict[str, str] = field(default_factory=dict)
 
     def validate(self) -> None:
@@ -37,6 +39,10 @@ class TableConfig:
         if self.mode == "merge" and not self.primary_keys:
             raise ValueError(
                 f"Table '{self.name}' uses mode 'merge' and must define 'primary_keys'."
+            )
+        if self.partition_by and self.cluster_by:
+            raise ValueError(
+                f"Table '{self.name}' cannot define both 'partition_by' and 'cluster_by'."
             )
 
 
@@ -88,7 +94,9 @@ def load_domain_config(path: str | Path) -> DomainConfig:
             source_table=table_raw.get("source_table"),
             query=table_raw.get("query"),
             partition_by=tuple(table_raw.get("partition_by") or ()),
+            cluster_by=tuple(table_raw.get("cluster_by") or ()),
             primary_keys=tuple(table_raw.get("primary_keys") or ()),
+            enable_cdf=bool(table_raw.get("enable_cdf", False)),
             jdbc_options={
                 str(k): str(v) for k, v in (table_raw.get("jdbc_options") or {}).items()
             },

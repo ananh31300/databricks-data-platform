@@ -78,7 +78,7 @@ def test_jobs_reference_valid_pipelines_and_matching_config_tables() -> None:
         declared_pipelines.update((doc["resources"]["pipelines"]).keys())
 
     job_files = sorted((RESOURCES_DIR / "jobs").glob("*.yml"))
-    assert len(job_files) == 2
+    assert len(job_files) >= 4
 
     for yml_path in job_files:
         raw_text = yml_path.read_text(encoding="utf-8")
@@ -124,3 +124,16 @@ def test_wheel_version_matches_pyproject() -> None:
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     bundle = _load_yaml(BUNDLE_FILE)
     assert pyproject["project"]["version"] == bundle["variables"]["wheel_version"]["default"]
+
+
+def test_dashboard_definitions_parse() -> None:
+    dash_files = sorted((RESOURCES_DIR / "dashboards").glob("*.yml"))
+    assert dash_files, "Expected dashboard resource YAML under resources/dashboards/"
+    for yml_path in dash_files:
+        doc = _load_yaml(yml_path)
+        for dash_cfg in (doc["resources"]["dashboards"]).values():
+            resolved = (yml_path.parent / dash_cfg["file_path"]).resolve()
+            assert resolved.is_file(), f"Missing dashboard file {resolved}"
+            payload = json.loads(resolved.read_text(encoding="utf-8"))
+            assert payload.get("datasets")
+            assert payload.get("pages")

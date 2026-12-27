@@ -6,11 +6,11 @@ resources:
       continuous: false
       channel: CURRENT
       catalog: ${var.catalog}
-      schema: ${var.silver_schema}
+      schema: ${resources.schemas.silver_schema.name}
       configuration:
         catalog: ${var.catalog}
-        bronze_schema: ${var.bronze_schema}
-        gold_schema: ${var.gold_schema}
+        bronze_schema: ${resources.schemas.bronze_schema.name}
+        gold_schema: ${resources.schemas.gold_schema.name}
       libraries:
         - file:
             path: ../../src/pipelines/superstore/silver_superstore.py

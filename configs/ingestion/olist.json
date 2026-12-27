@@ -8,72 +8,108 @@
       "mode": "overwrite",
       "source_table": "public.customers",
       "partition_by": [],
+      "cluster_by": ["customer_state"],
       "primary_keys": ["customer_id"],
-      "jdbc_options": {}
+      "enable_cdf": false,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     },
     "geolocation": {
       "target_table": "olist_geolocation",
       "mode": "overwrite",
       "source_table": "public.geolocation",
       "partition_by": [],
+      "cluster_by": ["geolocation_zip_code_prefix"],
       "primary_keys": ["geolocation_zip_code_prefix"],
-      "jdbc_options": {}
+      "enable_cdf": false,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     },
     "order_items": {
       "target_table": "olist_order_items",
-      "mode": "overwrite",
+      "mode": "merge",
       "source_table": "public.order_items",
       "partition_by": [],
+      "cluster_by": ["order_id", "product_id"],
       "primary_keys": ["order_id", "order_item_id"],
-      "jdbc_options": {}
+      "enable_cdf": true,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     },
     "order_payments": {
       "target_table": "olist_order_payments",
-      "mode": "overwrite",
+      "mode": "merge",
       "source_table": "public.order_payments",
       "partition_by": [],
+      "cluster_by": ["order_id"],
       "primary_keys": ["order_id", "payment_sequential"],
-      "jdbc_options": {}
+      "enable_cdf": true,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     },
     "order_reviews": {
       "target_table": "olist_order_reviews",
-      "mode": "overwrite",
+      "mode": "merge",
       "source_table": "public.order_reviews",
       "partition_by": [],
+      "cluster_by": ["order_id"],
       "primary_keys": ["review_id", "order_id"],
-      "jdbc_options": {}
+      "enable_cdf": true,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     },
     "orders": {
       "target_table": "olist_orders",
-      "mode": "overwrite",
+      "mode": "merge",
       "source_table": "public.orders",
       "partition_by": [],
+      "cluster_by": ["order_purchase_timestamp", "order_status"],
       "primary_keys": ["order_id"],
-      "jdbc_options": {}
+      "enable_cdf": true,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     },
     "product_category_name_translation": {
       "target_table": "olist_product_category_name_translation",
       "mode": "overwrite",
       "source_table": "public.product_category_name_translation",
       "partition_by": [],
+      "cluster_by": [],
       "primary_keys": ["product_category_name"],
-      "jdbc_options": {}
+      "enable_cdf": false,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     },
     "products": {
       "target_table": "olist_products",
       "mode": "overwrite",
       "source_table": "public.products",
       "partition_by": [],
+      "cluster_by": ["product_category_name"],
       "primary_keys": ["product_id"],
-      "jdbc_options": {}
+      "enable_cdf": false,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     },
     "sellers": {
       "target_table": "olist_sellers",
       "mode": "overwrite",
       "source_table": "public.sellers",
       "partition_by": [],
+      "cluster_by": ["seller_state"],
       "primary_keys": ["seller_id"],
-      "jdbc_options": {}
+      "enable_cdf": false,
+      "jdbc_options": {
+        "fetchsize": "10000"
+      }
     }
   }
 }

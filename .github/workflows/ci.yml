@@ -1,0 +1,46 @@
+name: CI - Test & Validate Databricks Bundle
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+jobs:
+  unit-tests:
+    name: Python Unit Tests & YAML Checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: databricks-data-platform
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Run pytest
+        run: uv run --extra dev pytest -v
+
+      - name: Build ingestion wheel
+        run: uv build --wheel
+
+  bundle-validate:
+    name: Validate Databricks Asset Bundle
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    if: ${{ vars.DATABRICKS_HOST != '' && secrets.DATABRICKS_TOKEN != '' }}
+    defaults:
+      run:
+        working-directory: databricks-data-platform
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Validate dev target
+        run: databricks bundle validate -t dev

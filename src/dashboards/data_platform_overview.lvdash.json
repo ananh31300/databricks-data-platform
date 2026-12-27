@@ -1,0 +1,134 @@
+{
+  "datasets": [
+    {
+      "name": "superstore_region_revenue",
+      "displayName": "Superstore Revenue by Region",
+      "queryLines": [
+        "SELECT region, city, SUM(order_count) AS total_orders, ROUND(SUM(total_revenue), 2) AS total_revenue",
+        "FROM gold_superstore_region_revenue",
+        "GROUP BY region, city",
+        "ORDER BY total_revenue DESC"
+      ]
+    },
+    {
+      "name": "olist_category_sales",
+      "displayName": "Olist Sales by Category",
+      "queryLines": [
+        "SELECT product_category_name_english AS category, SUM(order_count) AS total_orders, ROUND(SUM(gross_item_revenue), 2) AS gross_revenue, ROUND(AVG(avg_review_score), 2) AS avg_score",
+        "FROM gold_olist_daily_sales_by_category",
+        "GROUP BY product_category_name_english",
+        "ORDER BY gross_revenue DESC"
+      ]
+    },
+    {
+      "name": "web_events_hourly",
+      "displayName": "Web Events Hourly KPIs",
+      "queryLines": [
+        "SELECT event_hour, event_type, device, SUM(event_count) AS events, ROUND(SUM(total_amount), 2) AS total_amount",
+        "FROM gold_web_events_hourly",
+        "GROUP BY event_hour, event_type, device",
+        "ORDER BY event_hour DESC"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Data Platform Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "superstore_region_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "superstore_region_revenue",
+                  "fields": [
+                    { "name": "region", "expression": "`region`" },
+                    { "name": "sum_total_revenue", "expression": "SUM(`total_revenue`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": { "fieldName": "region", "scale": { "type": "categorical" }, "displayName": "Region" },
+                "y": { "fieldName": "sum_total_revenue", "scale": { "type": "quantitative" }, "displayName": "Total Revenue" }
+              },
+              "frame": { "showTitle": true, "title": "Superstore Revenue by Region" }
+            }
+          },
+          "position": { "x": 0, "y": 0, "width": 3, "height": 5 }
+        },
+        {
+          "widget": {
+            "name": "olist_category_bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "olist_category_sales",
+                  "fields": [
+                    { "name": "category", "expression": "`category`" },
+                    { "name": "sum_gross_revenue", "expression": "SUM(`gross_revenue`)" }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": { "fieldName": "category", "scale": { "type": "categorical" }, "displayName": "Category" },
+                "y": { "fieldName": "sum_gross_revenue", "scale": { "type": "quantitative" }, "displayName": "Gross Revenue" }
+              },
+              "frame": { "showTitle": true, "title": "Olist Gross Revenue by Category" }
+            }
+          },
+          "position": { "x": 3, "y": 0, "width": 3, "height": 5 }
+        },
+        {
+          "widget": {
+            "name": "web_events_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "web_events_hourly",
+                  "fields": [
+                    { "name": "event_hour", "expression": "`event_hour`" },
+                    { "name": "event_type", "expression": "`event_type`" },
+                    { "name": "device", "expression": "`device`" },
+                    { "name": "events", "expression": "`events`" },
+                    { "name": "total_amount", "expression": "`total_amount`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  { "fieldName": "event_hour", "displayName": "Event Hour" },
+                  { "fieldName": "event_type", "displayName": "Event Type" },
+                  { "fieldName": "device", "displayName": "Device" },
+                  { "fieldName": "events", "displayName": "Events" },
+                  { "fieldName": "total_amount", "displayName": "Total Amount" }
+                ]
+              },
+              "frame": { "showTitle": true, "title": "Auto Loader Web Events (Hourly)" }
+            }
+          },
+          "position": { "x": 0, "y": 5, "width": 6, "height": 5 }
+        }
+      ]
+    }
+  ]
+}
