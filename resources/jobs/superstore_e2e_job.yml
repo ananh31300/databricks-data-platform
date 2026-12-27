@@ -1,0 +1,53 @@
+resources:
+  jobs:
+    superstore_e2e_job:
+      name: "[${bundle.target}] superstore_e2e_job"
+      schedule:
+        quartz_cron_expression: "0 0 18 * * ?"
+        timezone_id: "UTC"
+        pause_status: ${var.pause_status}
+
+      environments:
+        - environment_key: ingestion_env
+          spec:
+            environment_version: "2"
+            dependencies:
+              - "${workspace.root_path}/artifacts/.internal/data_platform_ingestion-${var.wheel_version}-py3-none-any.whl"
+
+      tasks:
+        - task_key: ingest_superstore_tables
+          for_each_task:
+            inputs: '["branches", "categories", "customers", "orders", "order_details"]'
+            concurrency: 5
+            task:
+              task_key: ingest_superstore_table
+              environment_key: ingestion_env
+              python_wheel_task:
+                package_name: data_platform_ingestion
+                entry_point: ingest
+                parameters:
+                  - --config
+                  - "${workspace.file_path}/configs/ingestion/superstore.json"
+                  - --table
+                  - "{{input}}"
+                  - --catalog
+                  - "${var.catalog}"
+                  - --schema
+                  - "${var.bronze_schema}"
+                  - --postgres-host
+                  - "${var.postgres_host}"
+                  - --postgres-port
+                  - "${var.postgres_port}"
+                  - --secret-scope
+                  - "${var.postgres_secret_scope}"
+                  - --user-key
+                  - "${var.postgres_user_key}"
+                  - --password-key
+                  - "${var.postgres_password_key}"
+
+        - task_key: run_superstore_dlt
+          depends_on:
+            - task_key: ingest_superstore_tables
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.superstore_dlt.id}
+            full_refresh: false

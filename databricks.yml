@@ -1,0 +1,72 @@
+bundle:
+  name: databricks-data-platform
+
+include:
+  - resources/schemas.yml
+  - resources/pipelines/*.yml
+  - resources/jobs/*.yml
+
+artifacts:
+  ingestion_wheel:
+    type: whl
+    build: uv build --wheel
+    path: .
+
+variables:
+  catalog:
+    description: Target Unity Catalog name for Bronze/Silver/Gold schemas
+    default: workspace
+  bronze_schema:
+    description: Schema for raw ingested Bronze managed Delta tables
+    default: bronze
+  silver_schema:
+    description: Schema for cleansed DLT Silver materialized views
+    default: silver
+  gold_schema:
+    description: Schema for aggregated DLT Gold materialized views
+    default: gold
+  postgres_host:
+    description: PostgreSQL source hostname reachable from Databricks Serverless
+    default: postgres.example.internal
+  postgres_port:
+    description: PostgreSQL source port
+    default: "5432"
+  postgres_secret_scope:
+    description: Databricks Secret Scope storing PostgreSQL JDBC credentials
+    default: data-platform-postgres
+  postgres_user_key:
+    description: Secret key for PostgreSQL username
+    default: jdbc_user
+  postgres_password_key:
+    description: Secret key for PostgreSQL password
+    default: jdbc_password
+  pause_status:
+    description: Schedule pause status for Lakeflow Jobs (PAUSED or UNPAUSED)
+    default: PAUSED
+  wheel_version:
+    description: Built ingestion wheel version (bump on code changes to bypass Serverless cache)
+    default: "0.1.0"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    variables:
+      catalog: workspace
+      pause_status: PAUSED
+
+  staging:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: stg_data_platform
+      pause_status: PAUSED
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: prod_data_platform
+      pause_status: UNPAUSED

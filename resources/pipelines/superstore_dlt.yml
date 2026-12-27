@@ -1,0 +1,18 @@
+resources:
+  pipelines:
+    superstore_dlt:
+      name: "[${bundle.target}] superstore_dlt_pipeline"
+      serverless: true
+      continuous: false
+      channel: CURRENT
+      catalog: ${var.catalog}
+      schema: ${var.silver_schema}
+      configuration:
+        catalog: ${var.catalog}
+        bronze_schema: ${var.bronze_schema}
+        gold_schema: ${var.gold_schema}
+      libraries:
+        - file:
+            path: ../../src/pipelines/superstore/silver_superstore.py
+        - file:
+            path: ../../src/pipelines/superstore/gold_superstore.sql

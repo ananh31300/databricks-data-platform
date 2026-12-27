@@ -1,0 +1,79 @@
+{
+  "domain": "olist",
+  "database": "demo",
+  "driver": "org.postgresql.Driver",
+  "tables": {
+    "customers": {
+      "target_table": "olist_customers",
+      "mode": "overwrite",
+      "source_table": "public.customers",
+      "partition_by": [],
+      "primary_keys": ["customer_id"],
+      "jdbc_options": {}
+    },
+    "geolocation": {
+      "target_table": "olist_geolocation",
+      "mode": "overwrite",
+      "source_table": "public.geolocation",
+      "partition_by": [],
+      "primary_keys": ["geolocation_zip_code_prefix"],
+      "jdbc_options": {}
+    },
+    "order_items": {
+      "target_table": "olist_order_items",
+      "mode": "overwrite",
+      "source_table": "public.order_items",
+      "partition_by": [],
+      "primary_keys": ["order_id", "order_item_id"],
+      "jdbc_options": {}
+    },
+    "order_payments": {
+      "target_table": "olist_order_payments",
+      "mode": "overwrite",
+      "source_table": "public.order_payments",
+      "partition_by": [],
+      "primary_keys": ["order_id", "payment_sequential"],
+      "jdbc_options": {}
+    },
+    "order_reviews": {
+      "target_table": "olist_order_reviews",
+      "mode": "overwrite",
+      "source_table": "public.order_reviews",
+      "partition_by": [],
+      "primary_keys": ["review_id", "order_id"],
+      "jdbc_options": {}
+    },
+    "orders": {
+      "target_table": "olist_orders",
+      "mode": "overwrite",
+      "source_table": "public.orders",
+      "partition_by": [],
+      "primary_keys": ["order_id"],
+      "jdbc_options": {}
+    },
+    "product_category_name_translation": {
+      "target_table": "olist_product_category_name_translation",
+      "mode": "overwrite",
+      "source_table": "public.product_category_name_translation",
+      "partition_by": [],
+      "primary_keys": ["product_category_name"],
+      "jdbc_options": {}
+    },
+    "products": {
+      "target_table": "olist_products",
+      "mode": "overwrite",
+      "source_table": "public.products",
+      "partition_by": [],
+      "primary_keys": ["product_id"],
+      "jdbc_options": {}
+    },
+    "sellers": {
+      "target_table": "olist_sellers",
+      "mode": "overwrite",
+      "source_table": "public.sellers",
+      "partition_by": [],
+      "primary_keys": ["seller_id"],
+      "jdbc_options": {}
+    }
+  }
+}

@@ -1,0 +1,53 @@
+resources:
+  jobs:
+    olist_e2e_job:
+      name: "[${bundle.target}] olist_e2e_job"
+      schedule:
+        quartz_cron_expression: "0 0 18 * * ?"
+        timezone_id: "UTC"
+        pause_status: ${var.pause_status}
+
+      environments:
+        - environment_key: ingestion_env
+          spec:
+            environment_version: "2"
+            dependencies:
+              - "${workspace.root_path}/artifacts/.internal/data_platform_ingestion-${var.wheel_version}-py3-none-any.whl"
+
+      tasks:
+        - task_key: ingest_olist_tables
+          for_each_task:
+            inputs: '["customers", "geolocation", "order_items", "order_payments", "order_reviews", "orders", "product_category_name_translation", "products", "sellers"]'
+            concurrency: 5
+            task:
+              task_key: ingest_olist_table
+              environment_key: ingestion_env
+              python_wheel_task:
+                package_name: data_platform_ingestion
+                entry_point: ingest
+                parameters:
+                  - --config
+                  - "${workspace.file_path}/configs/ingestion/olist.json"
+                  - --table
+                  - "{{input}}"
+                  - --catalog
+                  - "${var.catalog}"
+                  - --schema
+                  - "${var.bronze_schema}"
+                  - --postgres-host
+                  - "${var.postgres_host}"
+                  - --postgres-port
+                  - "${var.postgres_port}"
+                  - --secret-scope
+                  - "${var.postgres_secret_scope}"
+                  - --user-key
+                  - "${var.postgres_user_key}"
+                  - --password-key
+                  - "${var.postgres_password_key}"
+
+        - task_key: run_olist_dlt
+          depends_on:
+            - task_key: ingest_olist_tables
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.olist_dlt.id}
+            full_refresh: false

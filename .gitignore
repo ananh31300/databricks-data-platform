@@ -1,0 +1,22 @@
+# Databricks Asset Bundles
+.databricks/
+
+# Python build & packaging
+dist/
+build/
+*.egg-info/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Testing & environments
+.pytest_cache/
+.venv/
+venv/
+.env
+*.log
+
+# IDE
+.idea/
+.vscode/
+.DS_Store

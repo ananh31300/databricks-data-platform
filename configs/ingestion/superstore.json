@@ -1,0 +1,47 @@
+{
+  "domain": "superstore",
+  "database": "superstore",
+  "driver": "org.postgresql.Driver",
+  "tables": {
+    "branches": {
+      "target_table": "superstore_branches",
+      "mode": "overwrite",
+      "query": "SELECT branch_id AS branch_id, region AS region, city AS city, town AS town, branch_town AS branch_town, lat AS lat, lon AS lon FROM public.branches",
+      "partition_by": [],
+      "primary_keys": ["branch_id"],
+      "jdbc_options": {}
+    },
+    "categories": {
+      "target_table": "superstore_categories",
+      "mode": "overwrite",
+      "query": "SELECT itemid AS item_id, category1 AS category_1, category1_id AS category_1_id, category2 AS category_2, category2_id AS category_2_id, category3 AS category_3, category3_id AS category_3_id, category4 AS category_4, category4_id AS category_4_id, brand AS brand, itemcode AS item_code, itemname AS item_name FROM public.categories",
+      "partition_by": [],
+      "primary_keys": ["item_id"],
+      "jdbc_options": {}
+    },
+    "customers": {
+      "target_table": "superstore_customers",
+      "mode": "overwrite",
+      "query": "SELECT userid AS user_id, username_ AS username, namesurname AS name_surname, status_ AS status, usergender AS user_gender, userbirthdate AS user_birth_date, region AS region, city AS city, town AS town, district AS district, addresstext AS address_text FROM public.customers",
+      "partition_by": [],
+      "primary_keys": ["user_id"],
+      "jdbc_options": {}
+    },
+    "orders": {
+      "target_table": "superstore_orders",
+      "mode": "overwrite",
+      "query": "SELECT orderid AS order_id, branch_id AS branch_id, date_ AS order_date, userid AS user_id, namesurname AS name_surname, totalbasket AS total_basket FROM public.orders",
+      "partition_by": [],
+      "primary_keys": ["order_id"],
+      "jdbc_options": {}
+    },
+    "order_details": {
+      "target_table": "superstore_order_details",
+      "mode": "overwrite",
+      "query": "SELECT orderid AS order_id, orderdetailid AS order_detail_id, amount AS amount, unitprice AS unit_price, totalprice AS total_price, itemid AS item_id, itemcode AS item_code FROM public.order_details",
+      "partition_by": [],
+      "primary_keys": ["order_detail_id"],
+      "jdbc_options": {}
+    }
+  }
+}
